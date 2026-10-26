@@ -1,14 +1,41 @@
 import { z } from "zod";
-import { GENDER_OPTIONS, DEPARTMENT_OPTIONS } from "@/constants/clinicalOptions";
-import { requiredText, nonNegativeNumberString, oneOf } from "./helpers";
 
 export const patientSchema = z.object({
-  registeredOn: requiredText("Registration date"),
-  uhid: requiredText("UHID"),
-  patientNameOrCode: requiredText("Patient name or code"),
-  age: nonNegativeNumberString("Age"),
-  gender: oneOf("gender", GENDER_OPTIONS),
-  wardUnit: oneOf("ward / unit", DEPARTMENT_OPTIONS),
-  diagnosis: requiredText("Diagnosis"),
+  registeredOn: z.string().min(1, "Registration date is required."),
+
+  uhid: z
+    .string()
+    .trim()
+    .min(1, "UHID is required.")
+    .max(50, "UHID must not exceed 50 characters."),
+
+  patientNameOrCode: z
+    .string()
+    .trim()
+    .min(1, "Patient name or code is required.")
+    .max(150, "Name or code must not exceed 150 characters."),
+
+  age: z
+    .string()
+    .min(1, "Age is required.")
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .int("Age must be a whole number.")
+        .min(0, "Age cannot be negative.")
+        .max(120, "Please enter a valid age."),
+    ),
+
+  gender: z
+    .string()
+    .min(1, "Please select a gender.")
+    .pipe(z.enum(["Male", "Female", "Other"])),
+
+  wardUnit: z.string().trim().min(1, "Ward or unit is required."),
+
+  diagnosis: z.string().trim().min(1, "Diagnosis is required."),
 });
-export type PatientFormValues = z.infer<typeof patientSchema>;
+
+export type PatientFormInput = z.input<typeof patientSchema>;
+export type PatientFormValues = z.output<typeof patientSchema>;

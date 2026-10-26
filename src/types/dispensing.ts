@@ -1,17 +1,26 @@
 export interface DispensingRecord {
   id: string;
   date: string;
-  patientNameOrCode: string;
   uhid: string;
-  diagnosis: string;
+  patientNameOrCode: string;
   wardUnit: string;
+
+  diagnosis: string;
   prescribingDoctor: string;
   endName: string;
   dose: string;
   frequency: string;
+
   quantityIssued: number;
   departmentStockBefore: number;
   departmentStockAfter: number;
-  patientAttenderSignature: string;
-  administeringNurseSignature: string;
+
+  // Fields used by the newer dispensing form
+  prescriptionId?: string;
+  administeredBy?: string;
+  remarks?: string;
+
+  // Fields used by existing dispensing mock data and reports
+  patientAttenderSignature?: string;
+  administeringNurseSignature?: string;
 }

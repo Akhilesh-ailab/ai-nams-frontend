@@ -1,8 +1,8 @@
 export interface PrescriptionRecord {
   id: string;
-  date: string;
   uhid: string;
   patientNameOrCode: string;
+  date: string;
   prescribingDoctor: string;
   endName: string;
   dose: string;
@@ -10,3 +10,8 @@ export interface PrescriptionRecord {
   durationDays: number;
   quantityPrescribed: number;
 }
+
+export type PrescriptionFormValues = Omit<
+  PrescriptionRecord,
+  "id" | "patientNameOrCode"
+>;

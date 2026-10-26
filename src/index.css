@@ -65,6 +65,15 @@
   --warning: #F79009;
   --warning-foreground: #FFFFFF;
 }
+@layer components {
+  .interactive-card {
+    @apply transition-all duration-200 ease-in-out;
+  }
+
+  .interactive-card:hover {
+    @apply -translate-y-0.5 shadow-md;
+  }
+}
 
 body {
   font-family: "Plus Jakarta Sans", "Inter", sans-serif;

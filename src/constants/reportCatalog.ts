@@ -98,8 +98,8 @@ export const REPORT_CATALOG: ReportDefinition[] = [
         "Quantity Issued": d.quantityIssued,
         "Department Stock Before Issue": d.departmentStockBefore,
         "Department Stock After Issue": d.departmentStockAfter,
-        "Patient / Attender Signature": d.patientAttenderSignature,
-        "Administering Nurse Signature": d.administeringNurseSignature,
+        "Patient / Attender Signature": d.patientAttenderSignature ?? "",
+"Administering Nurse Signature": d.administeringNurseSignature ?? "",
       })),
   },
   {

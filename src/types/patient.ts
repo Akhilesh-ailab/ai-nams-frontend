@@ -10,3 +10,5 @@ export interface PatientRecord {
   diagnosis: string;
   registeredOn: string;
 }
+
+export type PatientFormValues = Omit<PatientRecord, "id">;
