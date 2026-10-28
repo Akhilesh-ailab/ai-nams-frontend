@@ -21,28 +21,40 @@ const departmentColumns: Column<DepartmentOutcome>[] = [
   {
     key: "department",
     label: "Department",
-    render: (r) => <span className="font-bold">{r.department}</span>,
+    render: (row) => (
+      <span className="font-bold">{row.department}</span>
+    ),
   },
   {
     key: "monthlyConsumption",
     label: "Monthly Department Consumption (units)",
-    render: (r) => <span className="font-black">{r.monthlyConsumption}</span>,
+    render: (row) => (
+      <span className="font-black">{row.monthlyConsumption}</span>
+    ),
   },
   {
     key: "stockOutOccurred",
     label: "Stock-Out Occurred?",
-    render: (r) => <YesNoBadge value={r.stockOutOccurred} goodWhen={false} />,
+    render: (row) => (
+      <YesNoBadge value={row.stockOutOccurred} goodWhen={false} />
+    ),
   },
   {
     key: "overstockingObserved",
     label: "Overstocking Observed?",
-    render: (r) => <YesNoBadge value={r.overstockingObserved} goodWhen={false} />,
+    render: (row) => (
+      <YesNoBadge value={row.overstockingObserved} goodWhen={false} />
+    ),
   },
 ];
 
 export default function Reports() {
   const [month, setMonth] = useState(OUTCOME_REPORTS[0].month);
-  const report = OUTCOME_REPORTS.find((r) => r.month === month) ?? OUTCOME_REPORTS[0];
+
+  const report =
+    OUTCOME_REPORTS.find((item) => item.month === month) ??
+    OUTCOME_REPORTS[0];
+
   const stamp = new Date().toLocaleDateString("en-CA");
 
   return (
@@ -55,7 +67,7 @@ export default function Reports() {
         onAction={() =>
           downloadCsv(
             `outcome-report-${report.month}.csv`,
-            outcomeReportToRows(report)
+            outcomeReportToRows(report),
           )
         }
       />
@@ -65,11 +77,11 @@ export default function Reports() {
           <select
             className={SELECT_CLASS}
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={(event) => setMonth(event.target.value)}
           >
-            {OUTCOME_REPORTS.map((r) => (
-              <option key={r.month} value={r.month}>
-                {formatMonth(r.month)}
+            {OUTCOME_REPORTS.map((item) => (
+              <option key={item.month} value={item.month}>
+                {formatMonth(item.month)}
               </option>
             ))}
           </select>
@@ -78,85 +90,75 @@ export default function Reports() {
 
       <div className="space-y-6">
         {/* Central Pharmacy Level */}
-        <div className="interactive-card rounded-xl border border-border/60 bg-card p-1">
-          <MetricGrid
-            title="Central Pharmacy Level"
-            subtitle="CRF Section 7A"
-            items={[
-              {
-                label: "Monthly Bulk Receipt Quantity",
-                value: `${report.monthlyBulkReceiptQuantity} units`,
-              },
-              {
-                label: "Monthly Department Issue Total",
-                value: `${report.monthlyDepartmentIssueTotal} units`,
-              },
-              {
-                label: "Monthly Stock Discrepancy",
-                value: `${report.monthlyStockDiscrepancy} units`,
-              },
-            ]}
-          />
-        </div>
+        <MetricGrid
+          title="Central Pharmacy Level"
+          items={[
+            {
+              label: "Monthly Bulk Receipt Quantity",
+              value: `${report.monthlyBulkReceiptQuantity} units`,
+            },
+            {
+              label: "Monthly Department Issue Total",
+              value: `${report.monthlyDepartmentIssueTotal} units`,
+            },
+            {
+              label: "Monthly Stock Discrepancy",
+              value: `${report.monthlyStockDiscrepancy} units`,
+            },
+          ]}
+        />
 
         {/* Department Level */}
-        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
+        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
           <DataTable
             columns={departmentColumns}
             rows={report.departments}
-            getRowId={(r) => r.department}
+            getRowId={(row) => row.department}
             header={
               <TableTitle
                 title="Department Level"
-                subtitle="CRF Section 7B"
               />
             }
           />
         </div>
 
         {/* Patient Level */}
-        <div className="interactive-card rounded-xl border border-border/60 bg-card p-1">
-          <MetricGrid
-            title="Patient Level"
-            subtitle="CRF Section 7C"
-            items={[
-              {
-                label: "Total Patients Receiving END",
-                value: String(report.totalPatientsReceivingEnd),
-              },
-              {
-                label: "Average Dose per Patient",
-                value: `${report.averageDosePerPatientMg} mg`,
-              },
-              {
-                label: "AI-Flagged Prescriptions",
-                value: String(report.aiFlaggedPrescriptions),
-              },
-            ]}
-          />
-        </div>
+        <MetricGrid
+          title="Patient Level"
+          items={[
+            {
+              label: "Total Patients Receiving END",
+              value: String(report.totalPatientsReceivingEnd),
+            },
+            {
+              label: "Average Dose per Patient",
+              value: `${report.averageDosePerPatientMg} mg`,
+            },
+            {
+              label: "AI-Flagged Prescriptions",
+              value: String(report.aiFlaggedPrescriptions),
+            },
+          ]}
+        />
 
         {/* System Performance */}
-        <div className="interactive-card rounded-xl border border-border/60 bg-card p-1">
-          <MetricGrid
-            title="System Performance"
-            subtitle="CRF Section 8"
-            items={[
-              {
-                label: "Time to Detect Discrepancy",
-                value: `${report.timeToDetectDiscrepancyHours} hours`,
-              },
-              {
-                label: "Forecast Error (Actual − Predicted)",
-                value: `${report.forecastErrorUnits} units`,
-              },
-              {
-                label: "Alert Response Time",
-                value: `${report.alertResponseMinutes} minutes`,
-              },
-            ]}
-          />
-        </div>
+        <MetricGrid
+          title="System Performance"
+          items={[
+            {
+              label: "Time to Detect Discrepancy",
+              value: `${report.timeToDetectDiscrepancyHours} hours`,
+            },
+            {
+              label: "Forecast Error (Actual − Predicted)",
+              value: `${report.forecastErrorUnits} units`,
+            },
+            {
+              label: "Alert Response Time",
+              value: `${report.alertResponseMinutes} minutes`,
+            },
+          ]}
+        />
 
         {/* Downloadable Reports */}
         <div className="space-y-3">
@@ -165,26 +167,29 @@ export default function Reports() {
               Downloadable Reports
             </h2>
             <p className="text-xs text-muted-foreground">
-              CSV files that open in Excel
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {REPORT_CATALOG.map((def) => (
+            {REPORT_CATALOG.map((definition) => (
               <Card
-                key={def.id}
-                className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card"
+                key={definition.id}
+                className="interactive-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
               >
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-bold">{def.name}</h3>
+                      <h3 className="text-sm font-bold">
+                        {definition.name}
+                      </h3>
+
                       <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-primary">
-                        {def.crfSection}
+                        {definition.crfSection}
                       </span>
                     </div>
+
                     <p className="text-xs text-muted-foreground">
-                      {def.description}
+                      {definition.description}
                     </p>
                   </div>
 
@@ -193,7 +198,10 @@ export default function Reports() {
                     size="sm"
                     className="w-full gap-2"
                     onClick={() =>
-                      downloadCsv(`${def.id}-${stamp}.csv`, def.buildRows())
+                      downloadCsv(
+                        `${definition.id}-${stamp}.csv`,
+                        definition.buildRows(),
+                      )
                     }
                   >
                     <Download className="h-4 w-4" />

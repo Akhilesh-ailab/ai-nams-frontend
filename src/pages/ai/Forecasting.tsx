@@ -1,8 +1,15 @@
-
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Target, Activity, TrendingUp, BellRing } from "lucide-react";
+
+import {
+  Plus,
+  Target,
+  Activity,
+  TrendingUp,
+  BellRing,
+  ClipboardCheck,
+} from "lucide-react";
 
 import PageHeader from "@/components/common/PageHeader";
 import TableTitle from "@/components/common/TableTitle";
@@ -174,6 +181,67 @@ const emptyForm: ForecastFormValues = {
   seasonalFactor: "",
 };
 
+type DepartmentConsumptionRecord = {
+  id: string;
+  month: string;
+  endName: string;
+  department: string;
+  quantityReceived: number;
+  quantityDispensed: number;
+  closingBalance: number;
+  stockOutOccurred: boolean;
+  stockOutDays: number;
+};
+
+// Illustrative demo data only. Replace with verified department records.
+const INITIAL_DEPARTMENT_RECORDS: DepartmentConsumptionRecord[] = [
+  {
+    id: "DEMO-001",
+    month: "2026-08",
+    endName: "Morphine Sulfate",
+    department: "Oncology Ward",
+    quantityReceived: 60,
+    quantityDispensed: 48,
+    closingBalance: 12,
+    stockOutOccurred: false,
+    stockOutDays: 0,
+  },
+  {
+    id: "DEMO-002",
+    month: "2026-08",
+    endName: "Morphine Sulfate",
+    department: "ICU",
+    quantityReceived: 45,
+    quantityDispensed: 40,
+    closingBalance: 5,
+    stockOutOccurred: true,
+    stockOutDays: 2,
+  },
+];
+
+const departmentColumns: Column<DepartmentConsumptionRecord>[] = [
+  { key: "department", label: "Department" },
+  { key: "quantityReceived", label: "Total Quantity Received" },
+  { key: "quantityDispensed", label: "Monthly Quantity Dispensed" },
+  { key: "closingBalance", label: "Closing Balance" },
+  {
+    key: "stockOutOccurred",
+    label: "Stock-Out?",
+    render: (row) => (
+      <span
+        className={`rounded-full px-2 py-1 text-xs font-bold ${
+          row.stockOutOccurred
+            ? "bg-destructive/10 text-destructive"
+            : "bg-success/10 text-success"
+        }`}
+      >
+        {row.stockOutOccurred ? "Yes" : "No"}
+      </span>
+    ),
+  },
+  { key: "stockOutDays", label: "Number of Stock-Out Days" },
+];
+
 export default function Forecasting() {
   const [records, setRecords] =
     useState<ForecastRecord[]>(INITIAL_FORECAST_RECORDS);
@@ -183,6 +251,28 @@ export default function Forecasting() {
   );
 
   const [open, setOpen] = useState(false);
+
+  const [departmentRecords] = useState<DepartmentConsumptionRecord[]>(
+  INITIAL_DEPARTMENT_RECORDS,
+);
+
+const [validationMonth, setValidationMonth] = useState(
+  INITIAL_FORECAST_RECORDS[0].month,
+);
+
+const [stockOutPrevented, setStockOutPrevented] = useState<
+  Record<string, "yes" | "no" | "">
+>({});
+
+const validationKey = `${selectedDrug}:${validationMonth}`;
+
+const validationRecord = records.find(
+  (record) =>
+    record.endName === selectedDrug &&
+    record.month === validationMonth,
+);
+
+const currentValidation = stockOutPrevented[validationKey] ?? "";
 
   const {
     register,
@@ -408,6 +498,137 @@ export default function Forecasting() {
             }
           />
         </div>
+
+        {/* Part B: Department-wise monthly consumption */}
+        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
+          <DataTable
+            columns={departmentColumns}
+            rows={departmentRecords.filter(
+              (row) =>
+                row.endName === selectedDrug && row.month === validationMonth,
+            )}
+            getRowId={(row) => row.id}
+            emptyMessage="No department-level records for this drug and month. Add verified department data to populate this table."
+            header={
+  <TableTitle title="Department-wise Monthly Consumption" />
+}
+          />
+        </div>
+
+        {/* Part D: Forecast model validation */}
+<Card className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">          <CardContent className="space-y-5 p-6">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-primary/10 p-3 text-primary">
+                <ClipboardCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold">
+                  Forecast Model Validation
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Compare predicted and actual consumption for the selected month.
+                </p>
+              </div>
+            </div>
+
+            <div className="max-w-xs">
+              <FormField label="Validation Month">
+                <select
+                  className={SELECT_CLASS}
+                  value={validationMonth}
+                  onChange={(event) => setValidationMonth(event.target.value)}
+                >
+                  {drugRecords.map((record) => (
+                    <option key={record.id} value={record.month}>
+                      {formatMonth(record.month)}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  AI Predicted Consumption
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {validationRecord?.aiPredictedConsumption ?? "—"}
+                </p>
+              </div>
+
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  Actual Consumption
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {validationRecord?.quantityDispensed ?? "—"}
+                </p>
+              </div>
+
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  Forecast Error (Absolute Difference)
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {validationRecord ? (absoluteError(validationRecord) ?? "—") : "—"}
+                </p>
+              </div>
+
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  Mean Absolute Error (MAE)
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {metrics ? metrics.mae.toFixed(1) : "—"}
+                </p>
+              </div>
+
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  Root Mean Square Error (RMSE)
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {metrics ? metrics.rmse.toFixed(1) : "—"}
+                </p>
+              </div>
+
+              <div className="interactive-card rounded-xl border border-border/60 bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">
+                  Forecast Accuracy
+                </p>
+                <p className="mt-1 text-xl font-black tabular-nums">
+                  {validationRecord && forecastAccuracy(validationRecord) !== null
+                    ? `${forecastAccuracy(validationRecord)!.toFixed(1)}%`
+                    : "—"}
+                </p>
+              </div>
+            </div>
+
+            <div className="max-w-sm">
+              <FormField label="Was Stock-Out Prevented Due to AI Forecast?">
+                <select
+                  className={SELECT_CLASS}
+                  value={currentValidation}
+                  onChange={(event) =>
+                    setStockOutPrevented((previous) => ({
+                      ...previous,
+                      [validationKey]: event.target.value as "yes" | "no" | "",
+                    }))
+                  }
+                >
+                  <option value="">Select Yes or No</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </FormField>
+              <p className="mt-2 text-xs text-muted-foreground">
+                This response is held in the current page state only. It is not
+                saved to the backend or persisted after the page is refreshed.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Patient load indicators */}
         <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
