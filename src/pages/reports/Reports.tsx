@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Download } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
@@ -109,7 +108,7 @@ export default function Reports() {
         />
 
         {/* Department Level */}
-        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
           <DataTable
             columns={departmentColumns}
             rows={report.departments}
@@ -174,7 +173,7 @@ export default function Reports() {
             {REPORT_CATALOG.map((definition) => (
               <Card
                 key={definition.id}
-                className="interactive-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                className="interactive-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
               >
                 <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
                   <div className="space-y-1">

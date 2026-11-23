@@ -27,6 +27,17 @@ export const patientSchema = z.object({
         .max(120, "Please enter a valid age."),
     ),
 
+  weight: z
+    .string()
+    .min(1, "Weight is required.")
+    .transform(Number)
+    .pipe(
+      z
+        .number("Please enter a valid weight.")
+        .positive("Weight must be greater than 0.")
+        .max(500, "Please enter a valid weight."),
+    ),
+
   gender: z
     .string()
     .min(1, "Please select a gender.")

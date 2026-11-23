@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,7 +21,6 @@ import {
   type PatientFormInput,
   type PatientFormValues,
 } from "@/lib/validations/patient";
-
 
 import {
   addPatient,
@@ -48,6 +46,11 @@ const columns: Column<PatientRecord>[] = [
     ),
   },
   { key: "age", label: "Age" },
+  {
+    key: "weight",
+    label: "Weight",
+    render: (patient) => <span>{patient.weight} kg</span>,
+  },
   { key: "gender", label: "Gender" },
   { key: "wardUnit", label: "Ward / Unit" },
   { key: "diagnosis", label: "Diagnosis" },
@@ -59,6 +62,7 @@ const emptyForm: PatientFormInput = {
   uhid: "",
   patientNameOrCode: "",
   age: "",
+  weight: "",
   gender: "",
   wardUnit: "",
   diagnosis: "",
@@ -76,16 +80,16 @@ export default function Patients() {
   const [saveError, setSaveError] = useState("");
 
   const {
-  register,
-  handleSubmit,
-  reset,
-  setError,
-  clearErrors,
-  formState: { errors, isSubmitting },
-} = useForm<PatientFormInput, unknown, PatientFormValues>({
-  resolver: zodResolver(patientSchema),
-  defaultValues: emptyForm,
-});
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm<PatientFormInput, unknown, PatientFormValues>({
+    resolver: zodResolver(patientSchema),
+    defaultValues: emptyForm,
+  });
 
   const existingPatient = useMemo(
     () =>
@@ -171,6 +175,7 @@ export default function Patients() {
         uhid: normalizedUhid,
         patientNameOrCode: data.patientNameOrCode.trim(),
         age: Number(data.age),
+        weight: Number(data.weight),
         gender: data.gender as Gender,
         wardUnit: data.wardUnit,
         diagnosis: data.diagnosis.trim(),
@@ -199,7 +204,6 @@ export default function Patients() {
         onAction={openRegistration}
       />
 
-    
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="interactive-card flex items-center gap-4 rounded-xl border border-border/60 bg-card p-4">
           <div className="rounded-lg bg-primary/10 p-3 text-primary">
@@ -229,7 +233,6 @@ export default function Patients() {
           </div>
         </div>
       </div>
-
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-md">
@@ -311,7 +314,8 @@ export default function Patients() {
                 </p>
                 <p>UHID: {existingPatient.uhid}</p>
                 <p>
-                  {existingPatient.age} years · {existingPatient.gender}
+                  {existingPatient.age} years · {existingPatient.weight} kg ·{" "}
+                  {existingPatient.gender}
                 </p>
                 <p>Ward: {existingPatient.wardUnit}</p>
               </div>
@@ -359,6 +363,19 @@ export default function Patients() {
               />
             </FormField>
 
+            <FormField label="Weight (kg)" error={errors.weight?.message}>
+              <Input
+                type="number"
+                step="0.1"
+                min="0.1"
+                max="500"
+                placeholder="e.g. 68.5"
+                {...register("weight")}
+              />
+            </FormField>
+          </div>
+
+          <div className={FORM_GRID_CLASS}>
             <FormField label="Gender" error={errors.gender?.message}>
               <select className={SELECT_CLASS} {...register("gender")}>
                 <option value="">Select gender</option>
@@ -369,18 +386,18 @@ export default function Patients() {
                 ))}
               </select>
             </FormField>
-          </div>
 
-          <FormField label="Ward / Unit" error={errors.wardUnit?.message}>
-            <select className={SELECT_CLASS} {...register("wardUnit")}>
-              <option value="">Select ward / unit</option>
-              {DEPARTMENT_OPTIONS.map((department) => (
-                <option key={department} value={department}>
-                  {department}
-                </option>
-              ))}
-            </select>
-          </FormField>
+            <FormField label="Ward / Unit" error={errors.wardUnit?.message}>
+              <select className={SELECT_CLASS} {...register("wardUnit")}>
+                <option value="">Select ward / unit</option>
+                {DEPARTMENT_OPTIONS.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
 
           <FormField label="Diagnosis" error={errors.diagnosis?.message}>
             <Input

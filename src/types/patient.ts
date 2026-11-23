@@ -5,6 +5,7 @@ export interface PatientRecord {
   uhid: string;
   patientNameOrCode: string;
   age: number;
+  weight: number;
   gender: Gender;
   wardUnit: string;
   diagnosis: string;
