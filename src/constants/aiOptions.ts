@@ -1,6 +1,6 @@
 import type { ActionTaken, AlertType, ValidationResult } from "@/types/aiAlert";
 import type { SeasonalFactor } from "@/types/forecast";
-import type { UserRole } from "@/types/auth";
+// import type { UserRole } from "@/types/auth";
 
 export const ALERT_TYPE_OPTIONS: readonly AlertType[] = [
   "High Dose",
@@ -30,7 +30,7 @@ export const SEASONAL_FACTOR_OPTIONS: readonly SeasonalFactor[] = [
 export const ALERT_FILTERS = ["All", "Pending Review", "Reviewed"] as const;
 
 // CRF Section 5: "Validation by Pharmacologist". Administrator is included so you can test the review form.
-export const ALERT_REVIEWER_ROLES: readonly UserRole[] = ["pharmacologist", "admin"];
+// export const ALERT_REVIEWER_ROLES: readonly UserRole[] = ["pharmacologist", "admin"];
 
 // Placeholder thresholds for the sample analytics flags; the AI model will set the real ones.
 export const PRESCRIBER_OUTLIER_THRESHOLD_PERCENT = 50;

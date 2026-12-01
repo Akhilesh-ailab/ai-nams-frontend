@@ -6,7 +6,15 @@ import AppLayout from "@/components/layout/AppLayout";
 import ProtectedRoute from "./ProtectedRoute";
 import PublicRoute from "./PublicRoute";
 import { ROUTES } from "@/constants/routes";
-import { ALERT_ROLES, CLINICAL_ROLES, COMPLIANCE_ROLES, FORECAST_ROLES, PHARMACY_ROLES } from "@/constants/permissions";
+import {
+  ALERT_ROLES,
+  CENTRAL_PHARMACY_ROLES,
+  CLINICAL_ROLES,
+  COMPLIANCE_ROLES,
+  DEPARTMENT_STOCK_ROLES,
+  FORECAST_ROLES,
+  REPORT_ROLES,
+} from "@/constants/permissions";
 import type { RootState } from "@/redux/store";
 
 const Login = lazy(() => import("@/pages/auth/Login"));
@@ -50,15 +58,23 @@ export default function AppRoutes() {
           </Route>
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={PHARMACY_ROLES} />}>
+        {/* Central Pharmacy: Officer (Full), Essential Nursing (View), Pharmacist (Manage) */}
+        <Route element={<ProtectedRoute allowedRoles={CENTRAL_PHARMACY_ROLES} />}>
           <Route element={<AppLayout />}>
             <Route path={ROUTES.PHARMACY_DRUGS} element={<DrugMaster />} />
             <Route path={ROUTES.PHARMACY_RECEIPT} element={<Procurement />} />
             <Route path={ROUTES.PHARMACY_ISSUES} element={<DepartmentIssue />} />
+          </Route>
+        </Route>
+
+        {/* Departmental Stock Register: Accessible to all 5 roles per matrix */}
+        <Route element={<ProtectedRoute allowedRoles={DEPARTMENT_STOCK_ROLES} />}>
+          <Route element={<AppLayout />}>
             <Route path={ROUTES.PHARMACY_INVENTORY} element={<DepartmentStockRegister />} />
           </Route>
         </Route>
 
+        {/* Clinical: Officer, Essential Nursing, Pharmacist, Doctor, End-User Nursing */}
         <Route element={<ProtectedRoute allowedRoles={CLINICAL_ROLES} />}>
           <Route element={<AppLayout />}>
             <Route path={ROUTES.CLINICAL_PATIENTS} element={<Patients />} />
@@ -67,12 +83,14 @@ export default function AppRoutes() {
           </Route>
         </Route>
 
+        {/* AI Alerts */}
         <Route element={<ProtectedRoute allowedRoles={ALERT_ROLES} />}>
           <Route element={<AppLayout />}>
             <Route path={ROUTES.AI_ALERTS} element={<Alerts />} />
           </Route>
         </Route>
 
+        {/* AI Forecasting & Analytics: Officer, Essential Nursing, Pharmacist */}
         <Route element={<ProtectedRoute allowedRoles={FORECAST_ROLES} />}>
           <Route element={<AppLayout />}>
             <Route path={ROUTES.AI_FORECASTING} element={<Forecasting />} />
@@ -80,9 +98,16 @@ export default function AppRoutes() {
           </Route>
         </Route>
 
+        {/* Compliance: Officer, Essential Nursing, Pharmacist, End-User Nursing */}
         <Route element={<ProtectedRoute allowedRoles={COMPLIANCE_ROLES} />}>
           <Route element={<AppLayout />}>
             <Route path={ROUTES.COMPLIANCE} element={<Compliance />} />
+          </Route>
+        </Route>
+
+        {/* Reports: All 5 roles (scoped to role responsibilities) */}
+        <Route element={<ProtectedRoute allowedRoles={REPORT_ROLES} />}>
+          <Route element={<AppLayout />}>
             <Route path={ROUTES.REPORTS} element={<Reports />} />
           </Route>
         </Route>

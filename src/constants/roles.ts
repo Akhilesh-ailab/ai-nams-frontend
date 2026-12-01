@@ -1,10 +1,9 @@
-import type { UserRole } from "@/redux/slices/authSlice";
+import type { UserRole } from "@/types/auth";
 
 export const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: "admin", label: "Administrator" },
-  { value: "pharmacist", label: "Pharmacist" },
-  { value: "doctor", label: "Doctor" },
-  { value: "pharmacologist", label: "Pharmacologist" },
-  { value: "hospital_admin", label: "Hospital Administrator" },
-  { value: "regulatory_authority", label: "Regulatory Authority" },
+  { value: "essential_narcotics_officer", label: "Essential Narcotics Officer" },
+  { value: "essential_nursing_narcotics_official", label: "Essential Nursing Narcotics Official" },
+  { value: "narcotics_pharmacist", label: "Narcotics Pharmacist" },
+  { value: "end_user_doctor_consultant", label: "End-User Doctor/Consultant" },
+  { value: "end_user_nursing_officials", label: "End-User Nursing Officials" },
 ];

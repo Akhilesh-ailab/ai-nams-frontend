@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,11 +9,9 @@ import DataTable, { type Column } from "@/components/common/DataTable";
 import FormDialog from "@/components/common/FormDialog";
 import FormField from "@/components/forms/FormField";
 
-import { INITIAL_AI_ALERTS } from "@/constants/aiAlertsMockData";
 import {
   ACTION_OPTIONS,
   ALERT_FILTERS,
-  ALERT_REVIEWER_ROLES,
   VALIDATION_OPTIONS,
 } from "@/constants/aiOptions";
 import { SELECT_CLASS } from "@/constants/formStyles";
@@ -30,6 +27,9 @@ import {
   getRiskLevel,
 } from "@/lib/alertUtils";
 
+import { reviewAlert, useAlerts } from "@/lib/alertStore";
+
+import { usePermission } from "@/hooks/usePermission";
 import type { RootState } from "@/redux/store";
 import type {
   AiAlertRecord,
@@ -55,9 +55,10 @@ const emptyReview: AlertReviewFormValues = {
 
 export default function Alerts() {
   const user = useSelector((state: RootState) => state.auth.user);
-  const canReview = !!user && ALERT_REVIEWER_ROLES.includes(user.role);
+  const { canSupervise: canReview } = usePermission("aiAlerts");
 
-  const [alerts, setAlerts] = useState<AiAlertRecord[]>(INITIAL_AI_ALERTS);
+  // Shared alert store: the same list the bell, dashboard and sidebar use.
+  const alerts = useAlerts();
   const [filter, setFilter] =
     useState<(typeof ALERT_FILTERS)[number]>("All");
   const [selected, setSelected] = useState<AiAlertRecord | null>(null);
@@ -78,27 +79,15 @@ export default function Alerts() {
   };
 
   const onSubmit = async (data: AlertReviewFormValues) => {
-    if (!selected) return;
+    if (!selected || !canReview) return;
 
     await new Promise((resolve) => setTimeout(resolve, 500)); // TODO: replace with real API call
 
-    const reviewedAt = new Date().toISOString();
-
-    setAlerts((prev) =>
-      prev.map(
-        (alert): AiAlertRecord =>
-          alert.id === selected.id
-            ? {
-                ...alert,
-                status: "Reviewed",
-                validation: data.validation as ValidationResult,
-                actionTaken: data.actionTaken as ActionTaken,
-                reviewedBy: user?.fullName ?? "Unknown",
-                reviewedAt,
-              }
-            : alert,
-      ),
-    );
+    reviewAlert(selected.id, {
+      validation: data.validation as ValidationResult,
+      actionTaken: data.actionTaken as ActionTaken,
+      reviewedBy: user?.fullName ?? "Unknown",
+    });
 
     closeDialog();
   };
@@ -126,7 +115,7 @@ export default function Alerts() {
     {
       title: "Pending Review",
       value: String(pending),
-      subtitle: "Waiting for the pharmacologist",
+      subtitle: "Awaiting supervisory review",
       icon: Clock,
       iconBg: "#FFF4E5",
       iconColor: "#F79009",
@@ -172,7 +161,12 @@ export default function Alerts() {
       key: "alertType",
       label: "Alert Type",
       render: (row) => (
-        <span className="font-bold">{row.alertType}</span>
+        <div className="space-y-1">
+          <span className="font-bold">{row.alertType}</span>
+          <p className="text-[10px] text-muted-foreground">
+            {row.source ?? "AI (sample)"}
+          </p>
+        </div>
       ),
     },
     { key: "drugName", label: "Drug" },
@@ -203,7 +197,7 @@ export default function Alerts() {
     },
     {
       key: "validation",
-      label: "Validation by Pharmacologist",
+      label: "Validation Result",
       render: (row) =>
         row.validation ? (
           <span
@@ -248,7 +242,7 @@ export default function Alerts() {
     <>
       <PageHeader
         title="AI Alerts"
-        subtitle="Alerts raised by the AI engine, reviewed and validated by a pharmacologist"
+        subtitle="Discrepancy and clinical alerts raised by the AI engine for supervisory validation"
       />
 
       <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -299,8 +293,7 @@ export default function Alerts() {
 
         {!canReview && (
           <span className="text-xs text-muted-foreground">
-            Only a Pharmacologist can validate alerts. You are viewing
-            in read-only mode.
+            Only Essential Narcotics Officers, Essential Nursing Officials, and Narcotics Pharmacists can validate alerts. You are viewing in read-only mode.
           </span>
         )}
       </div>
@@ -314,85 +307,87 @@ export default function Alerts() {
         />
       </div>
 
-      <FormDialog
-        open={selected !== null}
-        title="Review AI Alert"
-        onClose={closeDialog}
-        onSubmit={handleSubmit(onSubmit)}
-        submitLabel={isSubmitting ? "Saving..." : "Save Review"}
-        loading={isSubmitting}
-      >
-        <div className="space-y-4">
-          {selected && (
-            <div className="space-y-1 rounded-xl border border-border/60 bg-muted/50 p-3 text-sm">
-              <p>
-                <span className="font-bold">{selected.alertType}</span>
-                {" · "}
-                {selected.drugName}
-                {" · "}
-                {selected.department}
-              </p>
+      {canReview && (
+        <FormDialog
+          open={selected !== null}
+          title="Review AI Alert"
+          onClose={closeDialog}
+          onSubmit={handleSubmit(onSubmit)}
+          submitLabel={isSubmitting ? "Saving..." : "Save Review"}
+          loading={isSubmitting}
+        >
+          <div className="space-y-4">
+            {selected && (
+              <div className="space-y-1 rounded-xl border border-border/60 bg-muted/50 p-3 text-sm">
+                <p>
+                  <span className="font-bold">{selected.alertType}</span>
+                  {" · "}
+                  {selected.drugName}
+                  {" · "}
+                  {selected.department}
+                </p>
 
-              <p className="text-xs text-muted-foreground">
-                {selected.reason}
-              </p>
+                <p className="text-xs text-muted-foreground">
+                  {selected.reason}
+                </p>
 
-              <p className="text-xs">
-                AI Risk:{" "}
-                <strong>
-                  {Math.round(selected.riskScore * 100)}%
-                </strong>
-              </p>
-            </div>
-          )}
+                <p className="text-xs">
+                  AI Risk:{" "}
+                  <strong>
+                    {Math.round(selected.riskScore * 100)}%
+                  </strong>
+                </p>
+              </div>
+            )}
 
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            noValidate
-            className="space-y-4"
-          >
-            <FormField
-              label="Validation by Pharmacologist"
-              error={errors.validation?.message}
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              noValidate
+              className="space-y-4"
             >
-              <select
-                className={SELECT_CLASS}
-                {...register("validation")}
+              <FormField
+                label="Validation Result"
+                error={errors.validation?.message}
               >
-                <option value="" disabled>
-                  Select result
-                </option>
-
-                {VALIDATION_OPTIONS.map((validation) => (
-                  <option key={validation} value={validation}>
-                    {validation}
+                <select
+                  className={SELECT_CLASS}
+                  {...register("validation")}
+                >
+                  <option value="" disabled>
+                    Select result
                   </option>
-                ))}
-              </select>
-            </FormField>
 
-            <FormField
-              label="Action Taken"
-              error={errors.actionTaken?.message}
-            >
-              <select
-                className={SELECT_CLASS}
-                {...register("actionTaken")}
+                  {VALIDATION_OPTIONS.map((validation) => (
+                    <option key={validation} value={validation}>
+                      {validation}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+
+              <FormField
+                label="Action Taken"
+                error={errors.actionTaken?.message}
               >
-                <option value="" disabled>
-                  Select action
-                </option>
-
-                {ACTION_OPTIONS.map((action) => (
-                  <option key={action} value={action}>
-                    {action}
+                <select
+                  className={SELECT_CLASS}
+                  {...register("actionTaken")}
+                >
+                  <option value="" disabled>
+                    Select action
                   </option>
-                ))}
-              </select>
-            </FormField>
-          </form>
-        </div>
-      </FormDialog>
+
+                  {ACTION_OPTIONS.map((action) => (
+                    <option key={action} value={action}>
+                      {action}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </form>
+          </div>
+        </FormDialog>
+      )}
     </>
   );
 }

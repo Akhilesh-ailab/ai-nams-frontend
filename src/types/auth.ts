@@ -1,10 +1,9 @@
 export type UserRole =
-  | "admin"
-  | "pharmacist"
-  | "doctor"
-  | "pharmacologist"
-  | "hospital_admin"
-  | "regulatory_authority";
+  | "essential_narcotics_officer"
+  | "essential_nursing_narcotics_official"
+  | "narcotics_pharmacist"
+  | "end_user_doctor_consultant"
+  | "end_user_nursing_officials";
 
 export interface User {
   id: string;

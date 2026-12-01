@@ -4,7 +4,10 @@ export type AlertType =
   | "Prescriber Outlier"
   | "Rapid Stock Depletion"
   | "Night-Time Pattern"
-  | "Forecast Deviation";
+  | "Forecast Deviation"
+  | "Count Discrepancy"
+  | "Near Expiry"
+  | "Dispensing After Cancellation";
 
 export type ValidationResult = "True Positive" | "False Positive";
 
@@ -13,6 +16,10 @@ export type ActionTaken = "No Action" | "Internal Audit" | "Clinical Review" | "
 export type AlertStatus = "Pending Review" | "Reviewed";
 
 export type RiskLevel = "High" | "Medium" | "Low";
+
+// "Rule" = raised by a simple rule when something is saved in the app.
+// "AI (sample)" = demo data standing in for the ML models.
+export type AlertSource = "Rule" | "AI (sample)";
 
 export interface AiAlertRecord {
   id: string;
@@ -27,4 +34,8 @@ export interface AiAlertRecord {
   actionTaken?: ActionTaken;
   reviewedBy?: string;
   reviewedAt?: string;
+
+  // Shared-store fields (missing values are handled safely)
+  read?: boolean;
+  source?: AlertSource;
 }

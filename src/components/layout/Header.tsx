@@ -14,7 +14,8 @@ import { logout } from "@/redux/slices/authSlice";
 import type { RootState, AppDispatch } from "@/redux/store";
 import { ROUTES } from "@/constants/routes";
 import { ROLE_OPTIONS } from "@/constants/roles";
-import { INITIAL_ALERTS } from "@/constants/dashboardMockData";
+import { isUnread, markAllRead, useAlerts } from "@/lib/alertStore";
+import { formatRelativeTime } from "@/lib/alertUtils";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -27,12 +28,23 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
 
+  const alerts = useAlerts();
+  const unreadCount = alerts.filter(isUnread).length;
+  const recentAlerts = [...alerts]
+    .sort((a, b) => Date.parse(b.generatedAt) - Date.parse(a.generatedAt))
+    .slice(0, 3);
+
   const roleLabel = ROLE_OPTIONS.find((r) => r.value === user?.role)?.label ?? "Guest";
   const initial = user?.fullName?.charAt(0).toUpperCase() ?? "A";
 
   const handleLogout = () => {
     dispatch(logout());
     navigate(ROUTES.LOGIN);
+  };
+
+  const openAlerts = () => {
+    setShowNotifications(false);
+    navigate(ROUTES.AI_ALERTS);
   };
 
   return (
@@ -68,29 +80,61 @@ export default function Header({ onMenuClick }: HeaderProps) {
         <div className="relative">
           <button
             onClick={() => setShowNotifications((s) => !s)}
+            aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
             className="relative p-2.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-full transition-colors"
           >
             <Bell size={18} />
-            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-destructive rounded-full border-2 border-card" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-destructive rounded-full border-2 border-card" />
+            )}
           </button>
 
           {showNotifications && (
             <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-card border border-border rounded-2xl shadow-xl p-4 z-50 text-xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-border">
                 <span className="font-bold">Live Discrepancy Alerts</span>
-                <span className="text-[10px] text-primary font-semibold cursor-pointer hover:underline">Mark all read</span>
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  disabled={unreadCount === 0}
+                  className="text-[10px] text-primary font-semibold hover:underline disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
+                >
+                  Mark all read
+                </button>
               </div>
-              <div className="space-y-2">
-                {INITIAL_ALERTS.slice(0, 3).map((a) => (
-                  <div key={a.id} className="p-2.5 rounded-xl bg-muted/60 border border-border hover:bg-muted transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold">{a.drug}</span>
-                      <span className="text-[10px] text-muted-foreground">{a.time}</span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{a.details}</p>
-                  </div>
-                ))}
-              </div>
+
+              {recentAlerts.length === 0 ? (
+                <p className="py-2 text-muted-foreground">No alerts.</p>
+              ) : (
+                <div className="space-y-2">
+                  {recentAlerts.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={openAlerts}
+                      className="block w-full p-2.5 rounded-xl bg-muted/60 border border-border text-left hover:bg-muted transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={isUnread(a) ? "font-bold" : "font-semibold"}>
+                          {a.drugName}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {formatRelativeTime(a.generatedAt)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{a.reason}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={openAlerts}
+                className="w-full pt-1 text-center text-[11px] font-semibold text-primary hover:underline"
+              >
+                View all alerts →
+              </button>
             </div>
           )}
         </div>

@@ -1,31 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { AuthState, StoredUser, User, UserRole } from "@/types/auth";
 
-export type UserRole =
-  | "admin"
-  | "pharmacist"
-  | "doctor"
-  | "pharmacologist"
-  | "hospital_admin"
-  | "regulatory_authority";
-
-export interface User {
-  id: string;
-  fullName: string;
-  hospitalName: string;
-  email: string;
-  role: UserRole;
-}
-
-interface StoredUser extends User {
-  password: string;
-}
-
-interface AuthState {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  users: StoredUser[];
-}
+export type { UserRole, User, StoredUser, AuthState };
 
 const loadUsers = (): StoredUser[] => {
   try {
@@ -56,20 +32,11 @@ const initialState: AuthState = {
 
 const authSlice = createSlice({
   name: "auth",
-
   initialState,
-
   reducers: {
-    registerUser: (
-      state,
-      action: PayloadAction<StoredUser>
-    ) => {
+    registerUser: (state, action: PayloadAction<StoredUser>) => {
       state.users.push(action.payload);
-
-      localStorage.setItem(
-        "ai-nams-users",
-        JSON.stringify(state.users)
-      );
+      localStorage.setItem("ai-nams-users", JSON.stringify(state.users));
     },
 
     login: (
@@ -77,21 +44,14 @@ const authSlice = createSlice({
       action: PayloadAction<{
         user: User;
         token: string;
-      }>
+      }>,
     ) => {
       state.user = action.payload.user;
       state.token = action.payload.token;
       state.isAuthenticated = true;
 
-      localStorage.setItem(
-        "ai-nams-user",
-        JSON.stringify(action.payload.user)
-      );
-
-      localStorage.setItem(
-        "ai-nams-token",
-        action.payload.token
-      );
+      localStorage.setItem("ai-nams-user", JSON.stringify(action.payload.user));
+      localStorage.setItem("ai-nams-token", action.payload.token);
     },
 
     logout: (state) => {
@@ -105,12 +65,6 @@ const authSlice = createSlice({
   },
 });
 
-export const {
-  registerUser,
-  login,
-  logout,
-} = authSlice.actions;
+export const { registerUser, login, logout } = authSlice.actions;
 
 export default authSlice.reducer;
-
-

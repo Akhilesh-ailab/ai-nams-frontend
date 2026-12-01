@@ -8,42 +8,60 @@ import {
 import Logo from "@/components/common/Logo";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/constants/routes";
-import { ALERT_ROLES, CLINICAL_ROLES, COMPLIANCE_ROLES, FORECAST_ROLES, PHARMACY_ROLES } from "@/constants/permissions";
+import {
+  ALERT_ROLES,
+  CENTRAL_PHARMACY_ROLES,
+  CLINICAL_ROLES,
+  COMPLIANCE_ROLES,
+  DEPARTMENT_STOCK_ROLES,
+  FORECAST_ROLES,
+  getAccessLevel,
+  REPORT_ROLES,
+  type AppModule,
+} from "@/constants/permissions";
+import { useAlerts } from "@/lib/alertStore";
 import type { RootState } from "@/redux/store";
 import type { MenuGroup } from "@/types/navigation";
 
-const menuGroups: MenuGroup[] = [
-  { section: "", items: [{ title: "Dashboard", path: ROUTES.DASHBOARD, icon: LayoutDashboard }] },
+interface ExtendedMenuGroup extends Omit<MenuGroup, "items"> {
+  items: (MenuGroup["items"][number] & { module?: AppModule })[];
+}
+
+const menuGroups: ExtendedMenuGroup[] = [
+  {
+    section: "",
+    items: [{ title: "Dashboard", path: ROUTES.DASHBOARD, icon: LayoutDashboard, module: "dashboard" }],
+  },
   {
     section: "Pharmacy",
     items: [
-      { title: "Drugs", path: ROUTES.PHARMACY_DRUGS, icon: Pill, allowedRoles: PHARMACY_ROLES },
-      { title: "Receipt", path: ROUTES.PHARMACY_RECEIPT, icon: Receipt, allowedRoles: PHARMACY_ROLES },
-      { title: "Inventory", path: ROUTES.PHARMACY_INVENTORY, icon: Package, allowedRoles: PHARMACY_ROLES },
-      { title: "Issues", path: ROUTES.PHARMACY_ISSUES, icon: ArrowLeftRight, allowedRoles: PHARMACY_ROLES },
+      { title: "Drugs", path: ROUTES.PHARMACY_DRUGS, icon: Pill, allowedRoles: CENTRAL_PHARMACY_ROLES, module: "drugMaster" },
+      { title: "Receipt", path: ROUTES.PHARMACY_RECEIPT, icon: Receipt, allowedRoles: CENTRAL_PHARMACY_ROLES, module: "bulkReceipt" },
+      { title: "Department Stock", path: ROUTES.PHARMACY_INVENTORY, icon: Package, allowedRoles: DEPARTMENT_STOCK_ROLES, module: "departmentalStock" },
+      { title: "Issues", path: ROUTES.PHARMACY_ISSUES, icon: ArrowLeftRight, allowedRoles: CENTRAL_PHARMACY_ROLES, module: "issueToDepartment" },
     ],
   },
   {
     section: "Clinical",
     items: [
-      { title: "Patients", path: ROUTES.CLINICAL_PATIENTS, icon: Users, allowedRoles: CLINICAL_ROLES },
-      { title: "Prescriptions", path: ROUTES.CLINICAL_PRESCRIPTIONS, icon: FileText, allowedRoles: CLINICAL_ROLES },
-      { title: "Dispensing", path: ROUTES.CLINICAL_DISPENSING, icon: Syringe, allowedRoles: CLINICAL_ROLES },
+      { title: "Patients", path: ROUTES.CLINICAL_PATIENTS, icon: Users, allowedRoles: CLINICAL_ROLES, module: "patientRecords" },
+      { title: "Prescriptions", path: ROUTES.CLINICAL_PRESCRIPTIONS, icon: FileText, allowedRoles: CLINICAL_ROLES, module: "prescriptions" },
+      { title: "Dispensing", path: ROUTES.CLINICAL_DISPENSING, icon: Syringe, allowedRoles: CLINICAL_ROLES, module: "patientDispensing" },
     ],
   },
   {
     section: "AI Analytics",
     items: [
-      { title: "Alerts", path: ROUTES.AI_ALERTS, icon: AlertTriangle, badge: "12", allowedRoles: ALERT_ROLES },
-      { title: "Forecasting", path: ROUTES.AI_FORECASTING, icon: TrendingUp, allowedRoles: FORECAST_ROLES },
-      { title: "Analytics", path: ROUTES.AI_ANALYTICS, icon: BarChart3, allowedRoles: FORECAST_ROLES },
+      { title: "Alerts", path: ROUTES.AI_ALERTS, icon: AlertTriangle, allowedRoles: ALERT_ROLES, module: "aiAlerts" },
+      { title: "Forecasting", path: ROUTES.AI_FORECASTING, icon: TrendingUp, allowedRoles: FORECAST_ROLES, module: "aiForecasting" },
+      { title: "Analytics", path: ROUTES.AI_ANALYTICS, icon: BarChart3, allowedRoles: FORECAST_ROLES, module: "aiForecasting" },
     ],
   },
   {
     section: "",
     items: [
-      { title: "Compliance", path: ROUTES.COMPLIANCE, icon: ShieldCheck, allowedRoles: COMPLIANCE_ROLES },
-      { title: "Reports", path: ROUTES.REPORTS, icon: FileBarChart, allowedRoles: COMPLIANCE_ROLES },
+      { title: "Compliance", path: ROUTES.COMPLIANCE, icon: ShieldCheck, allowedRoles: COMPLIANCE_ROLES, module: "compliance" },
+      { title: "Reports", path: ROUTES.REPORTS, icon: FileBarChart, allowedRoles: REPORT_ROLES, module: "reports" },
     ],
   },
 ];
@@ -56,6 +74,11 @@ interface SidebarProps {
 export default function Sidebar({ open, onClose }: SidebarProps) {
   const user = useSelector((state: RootState) => state.auth.user);
   const role = user?.role;
+
+  // Live count of alerts still waiting for review (shared alert store).
+  const pendingAlerts = useAlerts().filter(
+    (alert) => alert.status === "Pending Review",
+  ).length;
 
   const visibleGroups = menuGroups
     .map((group) => ({
@@ -91,29 +114,48 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                     {group.section}
                   </p>
                 )}
-                {group.items.map((item) => (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={onClose}
-                    className={({ isActive }) =>
-                      cn(
-                        "mx-3 my-0.5 flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
-                        isActive ? "border border-primary/15 bg-secondary text-primary" : "text-foreground/70 hover:bg-muted"
-                      )
-                    }
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <item.icon className="h-4 w-4" />
-                      {item.title}
-                    </span>
-                    {item.badge && (
-                      <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">
-                        {item.badge}
+                {group.items.map((item) => {
+                  const access = item.module ? getAccessLevel(role, item.module) : "full";
+                  const isViewOnly = access === "view" && item.module !== "reports";
+
+                  const badge =
+                    item.path === ROUTES.AI_ALERTS
+                      ? pendingAlerts > 0
+                        ? String(pendingAlerts)
+                        : undefined
+                      : item.badge;
+
+                  return (
+                    <NavLink
+                      key={item.path}
+                      to={item.path}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          "mx-3 my-0.5 flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
+                          isActive ? "border border-primary/15 bg-secondary text-primary" : "text-foreground/70 hover:bg-muted"
+                        )
+                      }
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <item.icon className="h-4 w-4" />
+                        {item.title}
                       </span>
-                    )}
-                  </NavLink>
-                ))}
+                      <span className="flex items-center gap-1.5">
+                        {isViewOnly && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            View
+                          </span>
+                        )}
+                        {badge && (
+                          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">
+                            {badge}
+                          </span>
+                        )}
+                      </span>
+                    </NavLink>
+                  );
+                })}
               </div>
             ))}
           </nav>

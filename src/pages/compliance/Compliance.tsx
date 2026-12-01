@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,7 +15,6 @@ import { INITIAL_COMPLIANCE_RECORDS } from "@/constants/complianceMockData";
 import {
   COMPLIANCE_AREA_OPTIONS,
   COMPLIANCE_CHECKS,
-  COMPLIANCE_RECORDER_ROLES,
 } from "@/constants/complianceOptions";
 import { FORM_GRID_CLASS, FORM_SCROLL_CLASS, SELECT_CLASS } from "@/constants/formStyles";
 import { complianceSchema, type ComplianceFormValues } from "@/lib/validations/compliance";
@@ -26,6 +24,7 @@ import {
   getScoreLevel,
   latestPerArea,
 } from "@/lib/complianceUtils";
+import { usePermission } from "@/hooks/usePermission";
 import type { RootState } from "@/redux/store";
 import type { ComplianceChecks, ComplianceRecord } from "@/types/compliance";
 
@@ -77,7 +76,24 @@ const emptyForm: ComplianceFormValues = {
 
 export default function Compliance() {
   const user = useSelector((state: RootState) => state.auth.user);
-  const canRecord = !!user && COMPLIANCE_RECORDER_ROLES.includes(user.role);
+  const { role, canManage: canRecord } = usePermission("compliance");
+
+  const allowedAreas = useMemo(() => {
+    if (role === "narcotics_pharmacist") {
+      return COMPLIANCE_AREA_OPTIONS.filter((a) =>
+        a.toLowerCase().includes("pharmacy")
+      );
+    }
+    if (
+      role === "essential_nursing_narcotics_official" ||
+      role === "end_user_nursing_officials"
+    ) {
+      return COMPLIANCE_AREA_OPTIONS.filter(
+        (a) => !a.toLowerCase().includes("pharmacy")
+      );
+    }
+    return COMPLIANCE_AREA_OPTIONS;
+  }, [role]);
 
   const [records, setRecords] = useState<ComplianceRecord[]>(INITIAL_COMPLIANCE_RECORDS);
   const [open, setOpen] = useState(false);
@@ -152,6 +168,8 @@ export default function Compliance() {
   };
 
   const onSubmit = async (data: ComplianceFormValues) => {
+    if (!canRecord) return;
+
     await new Promise((r) => setTimeout(r, 500)); // TODO: replace with real API call
 
     const checks = Object.fromEntries(
@@ -177,7 +195,7 @@ export default function Compliance() {
         title="NDPS Compliance Check"
         subtitle="Compliance checks for Essential Narcotic Drugs (END) in Central Pharmacy and each department"
         actionLabel={canRecord ? "New Compliance Check" : undefined}
-        actionIcon={<Plus className="h-4 w-4" />}
+        actionIcon={canRecord ? <Plus className="h-4 w-4" /> : undefined}
         onAction={canRecord ? () => setOpen(true) : undefined}
       />
 
@@ -256,55 +274,57 @@ export default function Compliance() {
         />
       </div>
 
-      <FormDialog
-        open={open}
-        title="New Compliance Check"
-        onClose={closeDialog}
-        onSubmit={handleSubmit(onSubmit)}
-        submitLabel={isSubmitting ? "Saving..." : "Save Check"}
-        loading={isSubmitting}
-      >
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Date" error={errors.date?.message}>
-              <Input type="date" {...register("date")} />
-            </FormField>
+      {canRecord && (
+        <FormDialog
+          open={open}
+          title="New Compliance Check"
+          onClose={closeDialog}
+          onSubmit={handleSubmit(onSubmit)}
+          submitLabel={isSubmitting ? "Saving..." : "Save Check"}
+          loading={isSubmitting}
+        >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Date" error={errors.date?.message}>
+                <Input type="date" {...register("date")} />
+              </FormField>
 
-            <FormField label="Department / Area" error={errors.area?.message}>
-              <select className={SELECT_CLASS} {...register("area")}>
-                <option value="" disabled>
-                  Select department / area
-                </option>
-                {COMPLIANCE_AREA_OPTIONS.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
+              <FormField label="Department / Area" error={errors.area?.message}>
+                <select className={SELECT_CLASS} {...register("area")}>
+                  <option value="" disabled>
+                    Select department / area
                   </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
+                  {allowedAreas.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
 
-          {COMPLIANCE_CHECKS.map((check) => (
-            <FormField key={check.key} label={check.label} error={errors[check.key]?.message}>
-              <select className={SELECT_CLASS} {...register(check.key)}>
-                <option value="" disabled>
-                  Select Yes or No
-                </option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-              </select>
-            </FormField>
-          ))}
+            {COMPLIANCE_CHECKS.map((check) => (
+              <FormField key={check.key} label={check.label} error={errors[check.key]?.message}>
+                <select className={SELECT_CLASS} {...register(check.key)}>
+                  <option value="" disabled>
+                    Select Yes or No
+                  </option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </FormField>
+            ))}
 
-          <p className="text-xs text-muted-foreground">
-            Compliance Score:{" "}
-            <strong className="text-foreground">
-              {liveScore === null ? "—" : `${liveScore} / 100`}
-            </strong>{" "}
-            (calculated automatically)
-          </p>
-        </form>
-      </FormDialog>
+            <p className="text-xs text-muted-foreground">
+              Compliance Score:{" "}
+              <strong className="text-foreground">
+                {liveScore === null ? "—" : `${liveScore} / 100`}
+              </strong>{" "}
+              (calculated automatically)
+            </p>
+          </form>
+        </FormDialog>
+      )}
     </>
   );
 }

@@ -11,6 +11,7 @@ import { INITIAL_DRUGS } from "@/constants/drugMasterMockData";
 import { FORMULATION_OPTIONS, formulationLabel } from "@/constants/drugOptions";
 import { FORM_GRID_CLASS, FORM_SCROLL_CLASS, SELECT_CLASS } from "@/constants/formStyles";
 import { drugSchema, type DrugFormValues } from "@/lib/validations/drug";
+import { usePermission } from "@/hooks/usePermission";
 import type { DrugRecord } from "@/types/drug";
 import type { Formulation } from "@/types/procurement";
 
@@ -24,6 +25,7 @@ const columns: Column<DrugRecord>[] = [
 const emptyForm: DrugFormValues = { name: "", formulation: "", strength: "" };
 
 export default function DrugMaster() {
+  const { canManage, isReadOnly } = usePermission("drugMaster");
   const [drugs, setDrugs] = useState<DrugRecord[]>(INITIAL_DRUGS);
   const [open, setOpen] = useState(false);
 
@@ -38,6 +40,8 @@ export default function DrugMaster() {
   };
 
   const onSubmit = async (data: DrugFormValues) => {
+    if (!canManage) return;
+
     const exists = drugs.some(
       (d) =>
         d.name.toLowerCase() === data.name.trim().toLowerCase() &&
@@ -63,41 +67,47 @@ export default function DrugMaster() {
     <>
       <PageHeader
         title="Drug Master"
-        subtitle="Master list of Essential Narcotic Drugs (END) handled by the hospital"
-        actionLabel="Add Drug"
-        actionIcon={<Plus className="h-4 w-4" />}
-        onAction={() => setOpen(true)}
+        subtitle={
+          isReadOnly
+            ? "Read-only master list of Essential Narcotic Drugs (END) handled by the hospital"
+            : "Master list of Essential Narcotic Drugs (END) handled by the hospital"
+        }
+        actionLabel={canManage ? "Add Drug" : undefined}
+        actionIcon={canManage ? <Plus className="h-4 w-4" /> : undefined}
+        onAction={canManage ? () => setOpen(true) : undefined}
       />
 
       <DataTable columns={columns} rows={drugs} getRowId={(r) => r.id} emptyMessage="No drugs added yet" />
 
-      <FormDialog
-        open={open}
-        title="Add Drug"
-        onClose={closeDialog}
-        onSubmit={handleSubmit(onSubmit)}
-        submitLabel={isSubmitting ? "Saving..." : "Save Drug"}
-        loading={isSubmitting}
-      >
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
-          <FormField label="Essential Narcotic Drug Name" error={errors.name?.message}>
-            <Input placeholder="e.g. Morphine Sulfate" {...register("name")} />
-          </FormField>
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Formulation" error={errors.formulation?.message}>
-              <select className={SELECT_CLASS} {...register("formulation")}>
-                <option value="" disabled>Select formulation</option>
-                {FORMULATION_OPTIONS.map((f) => (
-                  <option key={f.value} value={f.value}>{f.label}</option>
-                ))}
-              </select>
+      {canManage && (
+        <FormDialog
+          open={open}
+          title="Add Drug"
+          onClose={closeDialog}
+          onSubmit={handleSubmit(onSubmit)}
+          submitLabel={isSubmitting ? "Saving..." : "Save Drug"}
+          loading={isSubmitting}
+        >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
+            <FormField label="Essential Narcotic Drug Name" error={errors.name?.message}>
+              <Input placeholder="e.g. Morphine Sulfate" {...register("name")} />
             </FormField>
-            <FormField label="Strength" error={errors.strength?.message}>
-              <Input placeholder="e.g. 10 mg/ml" {...register("strength")} />
-            </FormField>
-          </div>
-        </form>
-      </FormDialog>
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Formulation" error={errors.formulation?.message}>
+                <select className={SELECT_CLASS} {...register("formulation")}>
+                  <option value="" disabled>Select formulation</option>
+                  {FORMULATION_OPTIONS.map((f) => (
+                    <option key={f.value} value={f.value}>{f.label}</option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Strength" error={errors.strength?.message}>
+                <Input placeholder="e.g. 10 mg/ml" {...register("strength")} />
+              </FormField>
+            </div>
+          </form>
+        </FormDialog>
+      )}
     </>
   );
 }

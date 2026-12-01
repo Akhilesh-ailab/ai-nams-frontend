@@ -20,7 +20,12 @@ export interface DispensingRecord {
   administeredBy?: string;
   remarks?: string;
 
-  // Fields used by existing dispensing mock data and reports
+  // CRF Section 4, items 13-14 (shown in records and reports)
   patientAttenderSignature?: string;
   administeringNurseSignature?: string;
+
+  // Signature details captured by the form
+  patientAttenderRole?: "Patient" | "Attender";
+  patientAttenderSignedAt?: string; // ISO date-time, set automatically on save
+  administeringNurseSignedAt?: string; // ISO date-time, set automatically on save
 }

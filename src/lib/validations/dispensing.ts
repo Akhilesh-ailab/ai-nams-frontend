@@ -35,6 +35,29 @@ export const dispensingSchema = z
       .trim()
       .min(1, "Authorized staff name is required."),
 
+    // CRF Section 4, item 13: Patient / Attender signature
+    patientAttenderRole: z.enum(["Patient", "Attender"]),
+    patientAttenderName: z
+      .string()
+      .trim()
+      .min(1, "Name of the person receiving the drug is required."),
+    patientAttenderConfirmed: z
+      .boolean()
+      .refine((value) => value === true, {
+        message: "Patient / attender must confirm receipt of the drug.",
+      }),
+
+    // CRF Section 4, item 14: Administering Nurse signature
+    nurseName: z
+      .string()
+      .trim()
+      .min(1, "Administering nurse name is required."),
+    nurseConfirmed: z
+      .boolean()
+      .refine((value) => value === true, {
+        message: "Administering nurse must confirm administration.",
+      }),
+
     remarks: z
       .string()
       .max(500, "Remarks cannot exceed 500 characters."),

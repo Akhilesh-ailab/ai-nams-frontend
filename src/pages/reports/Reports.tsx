@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import MetricGrid from "@/components/common/MetricGrid";
@@ -14,7 +14,32 @@ import { SELECT_CLASS } from "@/constants/formStyles";
 import { downloadCsv } from "@/lib/csvUtils";
 import { outcomeReportToRows } from "@/lib/reportUtils";
 import { formatMonth } from "@/lib/forecastUtils";
+import { usePermission } from "@/hooks/usePermission";
+import type { UserRole } from "@/types/auth";
 import type { DepartmentOutcome } from "@/types/report";
+
+const REPORT_TITLES: Record<UserRole, { title: string; subtitle: string }> = {
+  essential_narcotics_officer: {
+    title: "Hospital-Wide Narcotics Reports",
+    subtitle: "Complete hospital outcome report and downloadable NDPS audit logs",
+  },
+  essential_nursing_narcotics_official: {
+    title: "Nursing Supervision Reports",
+    subtitle: "Departmental stock reconciliation, dispensing verification, and nursing compliance reports",
+  },
+  narcotics_pharmacist: {
+    title: "Central Pharmacy Reports",
+    subtitle: "Bulk receipts, central stock balances, department issues, and pharmacy compliance reports",
+  },
+  end_user_doctor_consultant: {
+    title: "Clinical Narcotics Reports",
+    subtitle: "Patient-level END therapy outcomes, prescription logs, and dispensing status",
+  },
+  end_user_nursing_officials: {
+    title: "Ward Dispensing Reports",
+    subtitle: "Patient administration logs and departmental stock balance summaries",
+  },
+};
 
 const departmentColumns: Column<DepartmentOutcome>[] = [
   {
@@ -48,6 +73,10 @@ const departmentColumns: Column<DepartmentOutcome>[] = [
 ];
 
 export default function Reports() {
+  const { role, isFullAdmin } = usePermission("reports");
+  const activeRole: UserRole = role ?? "essential_narcotics_officer";
+  const headerCopy = REPORT_TITLES[activeRole];
+
   const [month, setMonth] = useState(OUTCOME_REPORTS[0].month);
 
   const report =
@@ -56,18 +85,87 @@ export default function Reports() {
 
   const stamp = new Date().toLocaleDateString("en-CA");
 
+  // Determine visible outcome sections per role
+  const showPharmacySection =
+    isFullAdmin || activeRole === "narcotics_pharmacist";
+  const showDepartmentSection =
+    isFullAdmin ||
+    activeRole === "essential_nursing_narcotics_official" ||
+    activeRole === "narcotics_pharmacist" ||
+    activeRole === "end_user_nursing_officials";
+  const showPatientSection =
+    isFullAdmin ||
+    activeRole === "essential_nursing_narcotics_official" ||
+    activeRole === "end_user_doctor_consultant" ||
+    activeRole === "end_user_nursing_officials";
+  const showSystemSection =
+    isFullAdmin || activeRole === "narcotics_pharmacist";
+
+  // Filter downloadable CSV reports per role responsibility
+  const visibleCatalog = useMemo(() => {
+    if (isFullAdmin) return REPORT_CATALOG;
+
+    return REPORT_CATALOG.filter((item) => {
+      const key = `${item.id} ${item.name} ${item.description}`.toLowerCase();
+
+      if (activeRole === "narcotics_pharmacist") {
+        return (
+          key.includes("drug") ||
+          key.includes("receipt") ||
+          key.includes("procurement") ||
+          key.includes("issue") ||
+          key.includes("stock") ||
+          key.includes("pharmacy") ||
+          key.includes("compliance")
+        );
+      }
+
+      if (activeRole === "essential_nursing_narcotics_official") {
+        return (
+          key.includes("department") ||
+          key.includes("stock") ||
+          key.includes("dispens") ||
+          key.includes("compliance") ||
+          key.includes("alert")
+        );
+      }
+
+      if (activeRole === "end_user_doctor_consultant") {
+        return (
+          key.includes("patient") ||
+          key.includes("prescription") ||
+          key.includes("dispens") ||
+          key.includes("clinical")
+        );
+      }
+
+      if (activeRole === "end_user_nursing_officials") {
+        return (
+          key.includes("dispens") ||
+          key.includes("department") ||
+          key.includes("stock")
+        );
+      }
+
+      return true;
+    });
+  }, [activeRole, isFullAdmin]);
+
   return (
     <>
       <PageHeader
-        title="Reports"
-        subtitle="Study outcome report and downloadable reports for Essential Narcotic Drugs (END)"
-        actionLabel="Download Outcome Report"
-        actionIcon={<Download className="h-4 w-4" />}
-        onAction={() =>
-          downloadCsv(
-            `outcome-report-${report.month}.csv`,
-            outcomeReportToRows(report),
-          )
+        title={headerCopy.title}
+        subtitle={headerCopy.subtitle}
+        actionLabel={isFullAdmin ? "Download Full Outcome Report" : undefined}
+        actionIcon={isFullAdmin ? <Download className="h-4 w-4" /> : undefined}
+        onAction={
+          isFullAdmin
+            ? () =>
+                downloadCsv(
+                  `outcome-report-${report.month}.csv`,
+                  outcomeReportToRows(report),
+                )
+            : undefined
         }
       />
 
@@ -89,75 +187,79 @@ export default function Reports() {
 
       <div className="space-y-6">
         {/* Central Pharmacy Level */}
-        <MetricGrid
-          title="Central Pharmacy Level"
-          items={[
-            {
-              label: "Monthly Bulk Receipt Quantity",
-              value: `${report.monthlyBulkReceiptQuantity} units`,
-            },
-            {
-              label: "Monthly Department Issue Total",
-              value: `${report.monthlyDepartmentIssueTotal} units`,
-            },
-            {
-              label: "Monthly Stock Discrepancy",
-              value: `${report.monthlyStockDiscrepancy} units`,
-            },
-          ]}
-        />
+        {showPharmacySection && (
+          <MetricGrid
+            title="Central Pharmacy Level"
+            items={[
+              {
+                label: "Monthly Bulk Receipt Quantity",
+                value: `${report.monthlyBulkReceiptQuantity} units`,
+              },
+              {
+                label: "Monthly Department Issue Total",
+                value: `${report.monthlyDepartmentIssueTotal} units`,
+              },
+              {
+                label: "Monthly Stock Discrepancy",
+                value: `${report.monthlyStockDiscrepancy} units`,
+              },
+            ]}
+          />
+        )}
 
         {/* Department Level */}
-        <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
-          <DataTable
-            columns={departmentColumns}
-            rows={report.departments}
-            getRowId={(row) => row.department}
-            header={
-              <TableTitle
-                title="Department Level"
-              />
-            }
-          />
-        </div>
+        {showDepartmentSection && (
+          <div className="interactive-card overflow-hidden rounded-xl border border-border/60 bg-card">
+            <DataTable
+              columns={departmentColumns}
+              rows={report.departments}
+              getRowId={(row) => row.department}
+              header={<TableTitle title="Department Level" />}
+            />
+          </div>
+        )}
 
         {/* Patient Level */}
-        <MetricGrid
-          title="Patient Level"
-          items={[
-            {
-              label: "Total Patients Receiving END",
-              value: String(report.totalPatientsReceivingEnd),
-            },
-            {
-              label: "Average Dose per Patient",
-              value: `${report.averageDosePerPatientMg} mg`,
-            },
-            {
-              label: "AI-Flagged Prescriptions",
-              value: String(report.aiFlaggedPrescriptions),
-            },
-          ]}
-        />
+        {showPatientSection && (
+          <MetricGrid
+            title="Patient Level"
+            items={[
+              {
+                label: "Total Patients Receiving END",
+                value: String(report.totalPatientsReceivingEnd),
+              },
+              {
+                label: "Average Dose per Patient",
+                value: `${report.averageDosePerPatientMg} mg`,
+              },
+              {
+                label: "AI-Flagged Prescriptions",
+                value: String(report.aiFlaggedPrescriptions),
+              },
+            ]}
+          />
+        )}
 
         {/* System Performance */}
-        <MetricGrid
-          title="System Performance"
-          items={[
-            {
-              label: "Time to Detect Discrepancy",
-              value: `${report.timeToDetectDiscrepancyHours} hours`,
-            },
-            {
-              label: "Forecast Error (Actual − Predicted)",
-              value: `${report.forecastErrorUnits} units`,
-            },
-            {
-              label: "Alert Response Time",
-              value: `${report.alertResponseMinutes} minutes`,
-            },
-          ]}
-        />
+        {showSystemSection && (
+          <MetricGrid
+            title="System Performance"
+            items={[
+              {
+                label: "Time to Detect Discrepancy",
+                value: `${report.timeToDetectDiscrepancyHours} hours`,
+              },
+              {
+                label: "Forecast Error (Actual − Predicted)",
+                value: `${report.forecastErrorUnits} units`,
+              },
+              {
+                label: "Alert Response Time",
+                value: `${report.alertResponseMinutes} minutes`,
+              },
+            ]}
+          />
+        )}
 
         {/* Downloadable Reports */}
         <div className="space-y-3">
@@ -166,11 +268,12 @@ export default function Reports() {
               Downloadable Reports
             </h2>
             <p className="text-xs text-muted-foreground">
+              Role-scoped CSV exports for audit and clinical review
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {REPORT_CATALOG.map((definition) => (
+            {visibleCatalog.map((definition) => (
               <Card
                 key={definition.id}
                 className="interactive-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"

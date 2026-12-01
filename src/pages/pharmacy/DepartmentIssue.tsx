@@ -12,6 +12,7 @@ import { DEPARTMENT_OPTIONS, END_OPTIONS } from "@/constants/clinicalOptions";
 import { FORM_GRID_CLASS, FORM_SCROLL_CLASS, SELECT_CLASS } from "@/constants/formStyles";
 import { departmentIssueSchema, type DepartmentIssueFormValues } from "@/lib/validations/departmentIssue";
 import { toNumber } from "@/lib/numberUtils";
+import { usePermission } from "@/hooks/usePermission";
 import type { DepartmentIssueRecord } from "@/types/departmentIssue";
 
 const columns: Column<DepartmentIssueRecord>[] = [
@@ -58,6 +59,7 @@ const emptyForm: DepartmentIssueFormValues = {
 };
 
 export default function DepartmentIssue() {
+  const { canManage, isReadOnly } = usePermission("issueToDepartment");
   const [issues, setIssues] = useState<DepartmentIssueRecord[]>(INITIAL_ISSUES);
   const [open, setOpen] = useState(false);
 
@@ -77,6 +79,8 @@ export default function DepartmentIssue() {
   };
 
   const onSubmit = async (data: DepartmentIssueFormValues) => {
+    if (!canManage) return;
+
     await new Promise((r) => setTimeout(r, 500)); // TODO: replace with real API call
     const stockBeforeIssue = Number(data.stockBeforeIssue);
     const quantityIssued = Number(data.quantityIssued);
@@ -105,96 +109,102 @@ export default function DepartmentIssue() {
     <>
       <PageHeader
         title="Issue to Department"
-        subtitle="Record Central Pharmacy issues of Essential Narcotic Drugs (END) to hospital departments"
-        actionLabel="New Department Issue"
-        actionIcon={<Plus className="h-4 w-4" />}
-        onAction={() => setOpen(true)}
+        subtitle={
+          isReadOnly
+            ? "Read-only log of Central Pharmacy issues of Essential Narcotic Drugs (END) to hospital departments"
+            : "Record Central Pharmacy issues of Essential Narcotic Drugs (END) to hospital departments"
+        }
+        actionLabel={canManage ? "New Department Issue" : undefined}
+        actionIcon={canManage ? <Plus className="h-4 w-4" /> : undefined}
+        onAction={canManage ? () => setOpen(true) : undefined}
       />
 
       <DataTable columns={columns} rows={issues} getRowId={(r) => r.id} emptyMessage="No issues logged yet" />
 
-      <FormDialog
-        open={open}
-        title="Issue to Department"
-        onClose={closeDialog}
-        onSubmit={handleSubmit(onSubmit)}
-        submitLabel={isSubmitting ? "Saving..." : "Confirm Issue"}
-        loading={isSubmitting}
-      >
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Date of Issue" error={errors.dateOfIssue?.message}>
-              <Input type="date" {...register("dateOfIssue")} />
-            </FormField>
-            <FormField label="Department Name" error={errors.departmentName?.message}>
-              <select className={SELECT_CLASS} {...register("departmentName")}>
-                <option value="" disabled>Select department</option>
-                {DEPARTMENT_OPTIONS.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
+      {canManage && (
+        <FormDialog
+          open={open}
+          title="Issue to Department"
+          onClose={closeDialog}
+          onSubmit={handleSubmit(onSubmit)}
+          submitLabel={isSubmitting ? "Saving..." : "Confirm Issue"}
+          loading={isSubmitting}
+        >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className={FORM_SCROLL_CLASS}>
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Date of Issue" error={errors.dateOfIssue?.message}>
+                <Input type="date" {...register("dateOfIssue")} />
+              </FormField>
+              <FormField label="Department Name" error={errors.departmentName?.message}>
+                <select className={SELECT_CLASS} {...register("departmentName")}>
+                  <option value="" disabled>Select department</option>
+                  {DEPARTMENT_OPTIONS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Indenting Officer Name" error={errors.indentingOfficer?.message}>
+                <Input placeholder="e.g. Dr. A. Sharma" {...register("indentingOfficer")} />
+              </FormField>
+              <FormField label="Indent Reference Number" error={errors.indentReferenceNumber?.message}>
+                <Input placeholder="e.g. IND-2026-118" {...register("indentReferenceNumber")} />
+              </FormField>
+            </div>
+
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Drug Name" error={errors.drugName?.message}>
+                <select className={SELECT_CLASS} {...register("drugName")}>
+                  <option value="" disabled>Select drug</option>
+                  {END_OPTIONS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Batch Number" error={errors.batchNumber?.message}>
+                <Input placeholder="e.g. BATCH-7710" {...register("batchNumber")} />
+              </FormField>
+            </div>
+
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Stock Before Issue" error={errors.stockBeforeIssue?.message}>
+                <Input type="number" placeholder="units" {...register("stockBeforeIssue")} />
+              </FormField>
+              <FormField label="Quantity Issued" error={errors.quantityIssued?.message}>
+                <Input type="number" placeholder="units" {...register("quantityIssued")} />
+              </FormField>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Stock After Issue: <strong className="text-foreground">{stockAfter ?? "—"}</strong> (calculated automatically)
+            </p>
+
+            <div className={FORM_GRID_CLASS}>
+              <FormField label="Department Receiving Signatory" error={errors.departmentReceivingSignatory?.message}>
+                <Input placeholder="e.g. Nurse Anita M." {...register("departmentReceivingSignatory")} />
+              </FormField>
+              <FormField label="Central Pharmacy Issuing Pharmacist" error={errors.issuingPharmacist?.message}>
+                <Input placeholder="e.g. Pharmacist R. Nair" {...register("issuingPharmacist")} />
+              </FormField>
+            </div>
+
+            <FormField label="Discrepancy Noted at Issue?" error={errors.discrepancyNoted?.message}>
+              <select className={SELECT_CLASS} {...register("discrepancyNoted")}>
+                <option value="" disabled>Select Yes or No</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
               </select>
             </FormField>
-          </div>
 
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Indenting Officer Name" error={errors.indentingOfficer?.message}>
-              <Input placeholder="e.g. Dr. A. Sharma" {...register("indentingOfficer")} />
-            </FormField>
-            <FormField label="Indent Reference Number" error={errors.indentReferenceNumber?.message}>
-              <Input placeholder="e.g. IND-2026-118" {...register("indentReferenceNumber")} />
-            </FormField>
-          </div>
-
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Drug Name" error={errors.drugName?.message}>
-              <select className={SELECT_CLASS} {...register("drugName")}>
-                <option value="" disabled>Select drug</option>
-                {END_OPTIONS.map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Batch Number" error={errors.batchNumber?.message}>
-              <Input placeholder="e.g. BATCH-7710" {...register("batchNumber")} />
-            </FormField>
-          </div>
-
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Stock Before Issue" error={errors.stockBeforeIssue?.message}>
-              <Input type="number" placeholder="units" {...register("stockBeforeIssue")} />
-            </FormField>
-            <FormField label="Quantity Issued" error={errors.quantityIssued?.message}>
-              <Input type="number" placeholder="units" {...register("quantityIssued")} />
-            </FormField>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Stock After Issue: <strong className="text-foreground">{stockAfter ?? "—"}</strong> (calculated automatically)
-          </p>
-
-          <div className={FORM_GRID_CLASS}>
-            <FormField label="Department Receiving Signatory" error={errors.departmentReceivingSignatory?.message}>
-              <Input placeholder="e.g. Nurse Anita M." {...register("departmentReceivingSignatory")} />
-            </FormField>
-            <FormField label="Central Pharmacy Issuing Pharmacist" error={errors.issuingPharmacist?.message}>
-              <Input placeholder="e.g. Pharmacist R. Nair" {...register("issuingPharmacist")} />
-            </FormField>
-          </div>
-
-          <FormField label="Discrepancy Noted at Issue?" error={errors.discrepancyNoted?.message}>
-            <select className={SELECT_CLASS} {...register("discrepancyNoted")}>
-              <option value="" disabled>Select Yes or No</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-          </FormField>
-
-          {discrepancyNoted === "yes" && (
-            <FormField label="Discrepancy Amount" error={errors.discrepancyAmount?.message}>
-              <Input type="number" placeholder="units" {...register("discrepancyAmount")} />
-            </FormField>
-          )}
-        </form>
-      </FormDialog>
+            {discrepancyNoted === "yes" && (
+              <FormField label="Discrepancy Amount" error={errors.discrepancyAmount?.message}>
+                <Input type="number" placeholder="units" {...register("discrepancyAmount")} />
+              </FormField>
+            )}
+          </form>
+        </FormDialog>
+      )}
     </>
   );
 }

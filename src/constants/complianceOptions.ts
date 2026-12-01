@@ -1,5 +1,5 @@
 import type { ComplianceCheckKey } from "@/types/compliance";
-import type { UserRole } from "@/types/auth";
+// import type { UserRole } from "@/types/auth";
 import { DEPARTMENT_OPTIONS } from "@/constants/clinicalOptions";
 
 // The five checks in CRF Section 6, in CRF order.
@@ -14,4 +14,4 @@ export const COMPLIANCE_CHECKS: readonly { key: ComplianceCheckKey; label: strin
 export const COMPLIANCE_AREA_OPTIONS: readonly string[] = ["Central Pharmacy", ...DEPARTMENT_OPTIONS];
 
 // The Regulatory Authority has read-only access to compliance records.
-export const COMPLIANCE_RECORDER_ROLES: readonly UserRole[] = ["admin", "hospital_admin"];
+// export const COMPLIANCE_RECORDER_ROLES: readonly UserRole[] = ["admin", "hospital_admin"];
