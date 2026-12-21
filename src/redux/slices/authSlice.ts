@@ -1,44 +1,34 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { AuthState, StoredUser, User, UserRole } from "@/types/auth";
+import type { AuthState, User, UserRole } from "@/types/auth";
 
-export type { UserRole, User, StoredUser, AuthState };
+export type { UserRole, User, AuthState };
 
-const loadUsers = (): StoredUser[] => {
-  try {
-    const storedUsers = localStorage.getItem("ai-nams-users");
-    return storedUsers ? JSON.parse(storedUsers) : [];
-  } catch {
-    return [];
-  }
-};
+// The old demo kept every account, including plain-text passwords, in the
+// browser. Accounts now live on the server, so remove that leftover data.
+localStorage.removeItem("ai-nams-users");
 
 const loadUser = (): User | null => {
   try {
     const storedUser = localStorage.getItem("ai-nams-user");
-    return storedUser ? JSON.parse(storedUser) : null;
+    return storedUser ? (JSON.parse(storedUser) as User) : null;
   } catch {
     return null;
   }
 };
 
 const storedToken = localStorage.getItem("ai-nams-token");
+const storedUser = loadUser();
 
 const initialState: AuthState = {
-  user: loadUser(),
+  user: storedUser,
   token: storedToken,
-  isAuthenticated: !!storedToken,
-  users: loadUsers(),
+  isAuthenticated: !!storedToken && !!storedUser,
 };
 
 const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    registerUser: (state, action: PayloadAction<StoredUser>) => {
-      state.users.push(action.payload);
-      localStorage.setItem("ai-nams-users", JSON.stringify(state.users));
-    },
-
     login: (
       state,
       action: PayloadAction<{
@@ -65,6 +55,6 @@ const authSlice = createSlice({
   },
 });
 
-export const { registerUser, login, logout } = authSlice.actions;
+export const { login, logout } = authSlice.actions;
 
 export default authSlice.reducer;

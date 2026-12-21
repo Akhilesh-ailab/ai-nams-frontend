@@ -13,13 +13,8 @@ export interface User {
   role: UserRole;
 }
 
-export interface StoredUser extends User {
-  password: string;
-}
-
 export interface AuthState {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
-  users: StoredUser[];
 }
